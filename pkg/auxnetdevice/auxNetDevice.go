@@ -46,6 +46,10 @@ func NewAuxNetDevice(dev *ghw.PCIDevice, deviceID string, rFactory types.Resourc
 	}
 
 	infoProviders := rFactory.GetDefaultInfoProvider(deviceID, driverName)
+	if rc.AdditionalInfo != nil {
+		infoProviders = append(infoProviders, infoprovider.NewExtraInfoProvider(dev.Address, rc.AdditionalInfo))
+	}
+
 	isRdma := false
 	ok := false
 	if selectorIndex >= 0 && selectorIndex < len(rc.SelectorObjs) {
@@ -59,6 +63,14 @@ func NewAuxNetDevice(dev *ghw.PCIDevice, deviceID string, rFactory types.Resourc
 				infoProviders = append(infoProviders, infoprovider.NewRdmaInfoProvider(rdmaSpec))
 			} else {
 				glog.Warningf("RDMA resources for %s not found. Are RDMA modules loaded?", deviceID)
+			}
+		}
+
+		if nf.NeedVhostNet {
+			if infoprovider.VhostNetDeviceExist() {
+				infoProviders = append(infoProviders, infoprovider.NewVhostNetInfoProvider())
+			} else {
+				glog.Warningf("vhost-net is required in the configuration for %s but /dev/vhost-net doesn't exist", deviceID)
 			}
 		}
 	}

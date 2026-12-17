@@ -18,7 +18,7 @@
 package infoprovider_test
 
 import (
-	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/infoprovider"
@@ -28,7 +28,7 @@ var _ = Describe("genericInfoProvider", func() {
 	Describe("creating new genericInfoProvider", func() {
 		It("should return valid genericInfoProvider object", func() {
 			dip := infoprovider.NewGenericInfoProvider("fakePCIAddr")
-			Expect(dip).NotTo(Equal(nil))
+			Expect(dip).NotTo(BeNil())
 			// FIXME: Expect(reflect.TypeOf(dip)).To(Equal(reflect.TypeOf(&genericInfoProvider{})))
 		})
 	})

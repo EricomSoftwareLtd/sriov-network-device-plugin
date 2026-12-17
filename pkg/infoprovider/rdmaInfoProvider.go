@@ -54,6 +54,7 @@ func (ip *rdmaInfoProvider) GetDeviceSpecs() []*pluginapi.DeviceSpec {
 	}
 
 	devsSpec := ip.rdmaSpec.GetRdmaDeviceSpec()
+	glog.Infof("GetDeviceSpecs(): GetRdmaDeviceSpec returned %v", devsSpec)
 	return devsSpec
 }
 
@@ -61,15 +62,21 @@ func (ip *rdmaInfoProvider) GetEnvVal() types.AdditionalInfo {
 	envs := make(map[string]string, 0)
 	devsSpec := ip.rdmaSpec.GetRdmaDeviceSpec()
 	for _, devSpec := range devsSpec {
-		if strings.Contains(devSpec.ContainerPath, "uverbs") {
+		switch {
+		case strings.Contains(devSpec.ContainerPath, "uverbs"):
 			envs["uverbs"] = devSpec.ContainerPath
-		} else if strings.Contains(devSpec.ContainerPath, "umad") {
+		case strings.Contains(devSpec.ContainerPath, "umad"):
 			envs["umad"] = devSpec.ContainerPath
-		} else if strings.Contains(devSpec.ContainerPath, "issm") {
+		case strings.Contains(devSpec.ContainerPath, "issm"):
 			envs["issm"] = devSpec.ContainerPath
-		} else if strings.Contains(devSpec.ContainerPath, "rdma_cm") {
+		case strings.Contains(devSpec.ContainerPath, "rdma_cm"):
 			envs["rdma_cm"] = devSpec.ContainerPath
 		}
+	}
+
+	rdmadev := ip.rdmaSpec.GetRdmaDeviceName()
+	if rdmadev != "" {
+		envs["rdma_dev"] = rdmadev
 	}
 
 	return envs

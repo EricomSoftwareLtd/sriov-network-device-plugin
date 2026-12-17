@@ -18,8 +18,7 @@
 package infoprovider_test
 
 import (
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/ginkgo/extensions/table"
+	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 
@@ -31,7 +30,7 @@ var _ = Describe("uioInfoProvider", func() {
 	Describe("creating new uioInfoProvider", func() {
 		It("should return valid uioInfoProvider object", func() {
 			dip := infoprovider.NewUioInfoProvider("fakePCIAddr")
-			Expect(dip).NotTo(Equal(nil))
+			Expect(dip).NotTo(BeNil())
 			// FIXME: Expect(reflect.TypeOf(dip)).To(Equal(reflect.TypeOf(&uioInfoProvider{})))
 		})
 	})
@@ -74,7 +73,7 @@ var _ = Describe("uioInfoProvider", func() {
 			dip := infoprovider.NewUioInfoProvider(pciAddr)
 			dip.GetDeviceSpecs()
 			envs := dip.GetEnvVal()
-			Expect(len(envs)).To(Equal(1))
+			Expect(envs).To(HaveLen(1))
 			mount, exist := envs["mount"]
 			Expect(exist).To(BeTrue())
 			Expect(mount).To(Equal("/dev/uio0"))

@@ -21,7 +21,7 @@ import (
 	"fmt"
 
 	"github.com/jaypipes/ghw"
-	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/mock"
 	nl "github.com/vishvananda/netlink"
@@ -83,7 +83,7 @@ var _ = Describe("Devices", func() {
 				Expect(dev.GetLinkSpeed()).To(Equal(""))
 				Expect(dev.GetLinkType()).To(Equal("fakeLinkType"))
 				Expect(dev.GetFuncID()).To(Equal(0))
-				Expect(dev.IsRdma()).To(Equal(true))
+				Expect(dev.IsRdma()).To(BeTrue())
 			})
 			It("device's PF name is not available", func() {
 				fs := &utils.FakeFilesystem{
@@ -132,6 +132,9 @@ var _ = Describe("Devices", func() {
 				testMockProvider.
 					On("GetIPv4RouteList", mock.AnythingOfType("string")).
 					Return([]nl.Route{{Dst: nil}}, nil)
+				testMockProvider.
+					On("DevlinkGetDeviceInfoByNameAsMap", mock.AnythingOfType("string"), mock.AnythingOfType("string")).
+					Return(map[string]string{"someKey": "someValue"}, nil)
 				utils.SetNetlinkProviderInst(&testMockProvider)
 
 				pciAddr := "0000:00:00.1"
@@ -166,7 +169,7 @@ var _ = Describe("Devices", func() {
 				Expect(dev.GetLinkSpeed()).To(Equal(""))
 				Expect(dev.GetLinkType()).To(Equal("fakeLinkType"))
 				Expect(dev.GetFuncID()).To(Equal(1))
-				Expect(dev.IsRdma()).To(Equal(true))
+				Expect(dev.IsRdma()).To(BeTrue())
 			})
 			It("no SF index for auxiliary device", func() {
 				fakeSriovnetProvider := mocks.SriovnetProvider{}

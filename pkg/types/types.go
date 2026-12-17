@@ -79,6 +79,7 @@ Processing accelerators subclasses. ref: https://pci-ids.ucw.cz/read/PD/12
 00	Processing accelerators
 01	AI Inference Accelerator
 */
+//nolint:mnd
 var SupportedDevices = map[DeviceType]int{
 	NetDeviceType:    0x02,
 	AcceleratorType:  0x12,
@@ -121,11 +122,12 @@ type GenericPciDeviceSelectors struct {
 
 // GenericNetDeviceSelectors contains common net device selectors fields
 type GenericNetDeviceSelectors struct {
-	PfNames     []string `json:"pfNames,omitempty"`
-	RootDevices []string `json:"rootDevices,omitempty"`
-	LinkTypes   []string `json:"linkTypes,omitempty"`
-	IsRdma      bool     // the resource support rdma
-	AcpiIndexes []string `json:"acpiIndexes,omitempty"`
+	PfNames      []string `json:"pfNames,omitempty"`
+	RootDevices  []string `json:"rootDevices,omitempty"`
+	LinkTypes    []string `json:"linkTypes,omitempty"`
+	IsRdma       bool     // the resource support rdma
+	AcpiIndexes  []string `json:"acpiIndexes,omitempty"`
+	NeedVhostNet bool     `json:"needVhostNet,omitempty"` // share vhost-net along the selected resource
 }
 
 // NetDeviceSelectors contains network device related selectors fields
@@ -133,9 +135,9 @@ type NetDeviceSelectors struct {
 	DeviceSelectors
 	GenericPciDeviceSelectors
 	GenericNetDeviceSelectors
-	DDPProfiles  []string `json:"ddpProfiles,omitempty"`
-	NeedVhostNet bool     // share vhost-net along the selected resource
-	VdpaType     VdpaType `json:"vdpaType,omitempty"`
+	DDPProfiles []string `json:"ddpProfiles,omitempty"`
+	VdpaType    VdpaType `json:"vdpaType,omitempty"`
+	PKeys       []string `json:"pKeys,omitempty"`
 }
 
 // AccelDeviceSelectors contains accelerator(FPGA etc.) related selectors fields
@@ -193,7 +195,7 @@ type ResourcePool interface {
 	GetDeviceSpecs(deviceIDs []string) []*pluginapi.DeviceSpec
 	GetEnvs(prefix string, deviceIDs []string) (map[string]string, error)
 	GetMounts(deviceIDs []string) []*pluginapi.Mount
-	StoreDeviceInfoFile(resourceNamePrefix string) error
+	StoreDeviceInfoFile(resourceNamePrefix string, deviceIDs []string) error
 	CleanDeviceInfoFile(resourceNamePrefix string) error
 	GetCDIName() string
 }
@@ -281,6 +283,8 @@ type PciNetDevice interface {
 	GetDDPProfiles() string
 	// GetVdpaDevice returns VDPA device
 	GetVdpaDevice() VdpaDevice
+	// GetPKey return IB Partition key
+	GetPKey() string
 }
 
 // AccelDevice extends PciDevice interface
@@ -318,6 +322,7 @@ type LinkWatcher interface { // This is not fully defined yet!!
 type RdmaSpec interface {
 	IsRdma() bool
 	GetRdmaDeviceSpec() []*pluginapi.DeviceSpec
+	GetRdmaDeviceName() string
 }
 
 // NadUtils is an interface for Network-Attachment-Definition utilities

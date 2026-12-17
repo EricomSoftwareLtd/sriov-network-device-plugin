@@ -42,6 +42,7 @@ const (
 	classIDBitSize       = 64
 	maxVendorName        = 20
 	maxProductName       = 40
+	ellipsis             = "..."
 )
 
 // DetectPluginWatchMode returns true if plugins registry directory exist
@@ -74,6 +75,7 @@ func GetPfName(pciAddr string) (string, error) {
 	}
 
 	pfEswitchMode, err := GetPfEswitchMode(pciAddr)
+
 	if pfEswitchMode == "" {
 		// If device doesn't support eswitch mode query or doesn't have sriov enabled,
 		// fall back to the default implementation
@@ -102,6 +104,30 @@ func GetPfName(pciAddr string) (string, error) {
 		return files[0].Name(), nil
 	}
 	return "", fmt.Errorf("the PF name is not found for device %s", pciAddr)
+}
+
+// GetPfNameFromAuxDev returns netdevice name of the PF associated with the
+// provided auxiliary device name.
+func GetPfNameFromAuxDev(auxDevName string) (string, error) {
+	pfName, err := GetSriovnetProvider().GetUplinkRepresentorFromAux(auxDevName)
+	if err != nil {
+		// fallback, try to get PF netdev name from PF PCI Address
+		pfAddr, err := GetSriovnetProvider().GetPfPciFromAux(auxDevName)
+		if err != nil {
+			return "", err
+		}
+		netdevs, err := GetNetNames(pfAddr)
+		if err != nil {
+			return "", err
+		}
+
+		if len(netdevs) == 0 {
+			return "", fmt.Errorf("no netdevs for PF address %s", pfAddr)
+		}
+
+		return netdevs[0], nil
+	}
+	return pfName, err
 }
 
 // IsSriovPF check if a pci device SRIOV capable given its pci address
@@ -449,6 +475,17 @@ func GetPfEswitchMode(pciAddr string) (string, error) {
 	return devLinkDeviceAttrs.Mode, nil
 }
 
+// HasRdmaParam returns true if deviceID has "enable_rdma" param
+// for example: pci 0000:d8:01.1
+// or auxiliary mlx5_core.sf.4
+func HasRdmaParam(bus, deviceID string) (bool, error) {
+	rdma, err := GetNetlinkProvider().HasRdmaParam(bus, deviceID)
+	if err != nil {
+		return false, err
+	}
+	return rdma, nil
+}
+
 // HasDefaultRoute returns true if PCI network device is default route interface
 func HasDefaultRoute(pciAddr string) (bool, error) {
 	// Get net interface name
@@ -480,7 +517,7 @@ func HasDefaultRoute(pciAddr string) (bool, error) {
 func NormalizeVendorName(vendor string) string {
 	vendorName := vendor
 	if len(vendor) > maxVendorName {
-		vendorName = string([]byte(vendorName)[0:17]) + "..."
+		vendorName = string([]byte(vendorName)[0:17]) + ellipsis
 	}
 	return vendorName
 }
@@ -489,7 +526,7 @@ func NormalizeVendorName(vendor string) string {
 func NormalizeProductName(product string) string {
 	productName := product
 	if len(product) > maxProductName {
-		productName = string([]byte(productName)[0:37]) + "..."
+		productName = string([]byte(productName)[0:37]) + ellipsis
 	}
 	return productName
 }
@@ -503,7 +540,7 @@ func ParseDeviceID(deviceID string) (int64, error) {
 func ParseAuxDeviceType(deviceID string) string {
 	chunks := strings.Split(deviceID, ".")
 	// auxiliary device name is of form <driver_name>.<kind_of_a_type>.<id> where id is an unsigned integer
-	//nolint: gomnd
+	//nolint: mnd
 	if len(chunks) == 3 {
 		if id, err := strconv.Atoi(chunks[2]); err == nil && id >= 0 {
 			return chunks[1]
@@ -511,4 +548,28 @@ func ParseAuxDeviceType(deviceID string) string {
 	}
 	// not an auxiliary device
 	return ""
+}
+
+// isInfinibandDevice checks if a pci device has infiniband config folder
+func isInfinibandDevice(pciAddr string) bool {
+	totalVfFilePath := filepath.Join(sysBusPci, pciAddr, "infiniband")
+	if _, err := os.Stat(totalVfFilePath); err != nil {
+		return false
+	}
+	return true
+}
+
+// GetPKey returns IB Partition Key for the given IB device
+// If device is not IB device or has no PKey then it will return empty string
+func GetPKey(pciAddr string) (string, error) {
+	if !isInfinibandDevice(pciAddr) {
+		return "", nil
+	}
+
+	pKey, err := GetSriovnetProvider().GetDefaultPKeyFromPci(pciAddr)
+	if err != nil {
+		return "", err
+	}
+
+	return pKey, nil
 }

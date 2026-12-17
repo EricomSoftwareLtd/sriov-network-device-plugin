@@ -19,17 +19,18 @@ import (
 	"reflect"
 	"testing"
 
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
+	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
+
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/factory"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/infoprovider"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/resources"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/types"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/types/mocks"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/utils"
-
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/ginkgo/extensions/table"
-	. "github.com/onsi/gomega"
-	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
+	utilmocks "github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/utils/mocks"
 )
 
 func TestFactory(t *testing.T) {
@@ -97,6 +98,7 @@ var _ = Describe("Factory", func() {
 		Entry("rootDevices", "rootDevices", true, reflect.TypeOf(resources.NewRootDeviceSelector([]string{}))),
 		Entry("linkTypes", "linkTypes", true, reflect.TypeOf(resources.NewLinkTypeSelector([]string{}))),
 		Entry("ddpProfiles", "ddpProfiles", true, reflect.TypeOf(resources.NewDdpSelector([]string{}))),
+		Entry("pKeys", "pKeys", true, reflect.TypeOf(resources.NewPKeySelector([]string{}))),
 		Entry("invalid", "fakeAndInvalid", false, reflect.TypeOf(nil)),
 	)
 	Describe("getting resource pool for netdevice", func() {
@@ -119,6 +121,7 @@ var _ = Describe("Factory", func() {
 				rootDevices := []string{"0000:86:00.0", "0000:86:00.1", "0000:86:00.2", "0000:86:00.3"}
 				linkTypes := []string{"ether", "infiniband", "other", "other2"}
 				ddpProfiles := []string{"GTP", "PPPoE", "GTP", "PPPoE"}
+				pKeys := []string{"0x1", "0x2", "0xABCD", "0x50"}
 				for i := range devs {
 					d := &mocks.PciNetDevice{}
 					d.On("GetVendor").Return(vendors[i]).
@@ -130,7 +133,8 @@ var _ = Describe("Factory", func() {
 						On("GetPfPciAddr").Return(rootDevices[i]).
 						On("GetAPIDevice").Return(&pluginapi.Device{}).
 						On("GetLinkType").Return(linkTypes[i]).
-						On("GetDDPProfiles").Return(ddpProfiles[i])
+						On("GetDDPProfiles").Return(ddpProfiles[i]).
+						On("GetPKey").Return(pKeys[i])
 					devs[i] = d
 				}
 
@@ -145,7 +149,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["enp2s0f2"],
 							"rootDevices": ["0000:86:00.0"],
 							"linkTypes": ["ether"],
-							"ddpProfiles": ["GTP"]
+							"ddpProfiles": ["GTP"],
+							"pKeys": ["0x1"]
 						}
 					]`),
 				)
@@ -197,6 +202,7 @@ var _ = Describe("Factory", func() {
 			rootDevices := []string{"0000:86:00.0", "0000:86:00.1", "0000:86:00.2", "0000:86:00.3"}
 			linkTypes := []string{"ether", "infiniband", "other", "other2"}
 			ddpProfiles := []string{"GTP", "PPPoE", "GTP", "PPPoE"}
+			pKeys := []string{"0x1", "0x2", "0xABCD", "0x50"}
 			for i := range devs {
 				d := &mocks.PciNetDevice{}
 				d.On("GetVendor").Return(vendors[i]).
@@ -209,7 +215,8 @@ var _ = Describe("Factory", func() {
 					On("GetAPIDevice").Return(&pluginapi.Device{}).
 					On("GetLinkType").Return(linkTypes[i]).
 					On("GetDDPProfiles").Return(ddpProfiles[i]).
-					On("GetFuncID").Return(-1)
+					On("GetFuncID").Return(-1).
+					On("GetPKey").Return(pKeys[i])
 				devs[i] = d
 			}
 
@@ -254,7 +261,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["enp2s0f2"],
 							"rootDevices": ["0000:86:00.0"],
 							"linkTypes": ["ether"],
-							"ddpProfiles": ["GTP"]
+							"ddpProfiles": ["GTP"],
+							"pKeys": ["0x1"]
 						}`), []string{"0000:03:02.0"}),
 		Entry("with a slice of one selector object it should match devices", []byte(`
 						[{
@@ -265,7 +273,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["enp2s0f2"],
 							"rootDevices": ["0000:86:00.0"],
 							"linkTypes": ["ether"],
-							"ddpProfiles": ["GTP"]
+							"ddpProfiles": ["GTP"],
+							"pKeys": ["0x1"]
 						}]`), []string{"0000:03:02.0"}),
 		Entry("with more than one selector object, it should match devices from all selector objects", []byte(`
 						[{
@@ -276,7 +285,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["enp2s0f2"],
 							"rootDevices": ["0000:86:00.0"],
 							"linkTypes": ["ether"],
-							"ddpProfiles": ["GTP"]
+							"ddpProfiles": ["GTP"],
+							"pKeys": ["0x1"]
 						}, {
 							"vendors": ["8086"],
 							"devices": ["1111"],
@@ -285,7 +295,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["net2"],
 							"rootDevices": ["0000:86:00.3"],
 							"linkTypes": ["other2"],
-							"ddpProfiles": ["PPPoE"]
+							"ddpProfiles": ["PPPoE"],
+							"pKeys": ["0x50"]
 						}]`), []string{"0000:03:02.0", "0000:03:02.3"}),
 	)
 	Describe("getting exclusive resource pool for netdevice", func() {
@@ -308,6 +319,7 @@ var _ = Describe("Factory", func() {
 				rootDevices := []string{"0000:86:00.0", "0000:86:00.1", "0000:86:00.2", "0000:86:00.3"}
 				linkTypes := []string{"ether", "infiniband", "other", "other2"}
 				ddpProfiles := []string{"GTP", "PPPoE", "GTP", "PPPoE"}
+				pKeys := []string{"0x1", "0x2", "0xABCD", "0x50"}
 				for i := range devs {
 					d := &mocks.PciNetDevice{}
 					d.On("GetVendor").Return(vendors[i]).
@@ -320,7 +332,8 @@ var _ = Describe("Factory", func() {
 						On("GetAPIDevice").Return(&pluginapi.Device{}).
 						On("GetLinkType").Return(linkTypes[i]).
 						On("GetDDPProfiles").Return(ddpProfiles[i]).
-						On("GetFuncID").Return(-1)
+						On("GetFuncID").Return(-1).
+						On("GetPKey").Return(pKeys[i])
 					devs[i] = d
 				}
 
@@ -334,7 +347,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["enp2s0f2"],
 							"rootDevices": ["0000:86:00.0"],
 							"linkTypes": ["ether"],
-							"ddpProfiles": ["GTP"]
+							"ddpProfiles": ["GTP"],
+							"pKeys": ["0x1"]
 						}
 					`),
 				)
@@ -350,7 +364,8 @@ var _ = Describe("Factory", func() {
 							"pfNames": ["enp2s0f2"],
 							"rootDevices": ["0000:86:00.0"],
 							"linkTypes": ["ether"],
-							"ddpProfiles": ["GTP"]
+							"ddpProfiles": ["GTP"],
+							"pKeys": ["0x1"]
 						}]
 					`),
 				)
@@ -592,6 +607,10 @@ var _ = Describe("Factory", func() {
 	)
 	Describe("getting rdma spec", func() {
 		Context("check c rdma spec", func() {
+			mockProvider := &utilmocks.NetlinkProvider{}
+			mockProvider.On("HasRdmaParam", mock.AnythingOfType("string"),
+				mock.AnythingOfType("string")).Return(false, nil)
+			utils.SetNetlinkProviderInst(mockProvider)
 			f := factory.NewResourceFactory("fake", "fake", true, false)
 			rs1 := f.GetRdmaSpec(types.NetDeviceType, "0000:00:00.1")
 			rs2 := f.GetRdmaSpec(types.AcceleratorType, "0000:00:00.2")
@@ -599,7 +618,7 @@ var _ = Describe("Factory", func() {
 			It("shoud return valid rdma spec for netdevice", func() {
 				Expect(rs1).ToNot(BeNil())
 				Expect(rs1.IsRdma()).ToNot(BeTrue())
-				Expect(rs1.GetRdmaDeviceSpec()).To(HaveLen(0))
+				Expect(rs1.GetRdmaDeviceSpec()).To(BeEmpty())
 			})
 			It("shoud return nil for accelerator", func() {
 				Expect(rs2).To(BeNil())
@@ -607,7 +626,7 @@ var _ = Describe("Factory", func() {
 			It("shoud return valid rdma spec for auxnetdevice", func() {
 				Expect(rs3).ToNot(BeNil())
 				Expect(rs3.IsRdma()).ToNot(BeTrue())
-				Expect(rs3.GetRdmaDeviceSpec()).To(HaveLen(0))
+				Expect(rs3.GetRdmaDeviceSpec()).To(BeEmpty())
 			})
 		})
 	})

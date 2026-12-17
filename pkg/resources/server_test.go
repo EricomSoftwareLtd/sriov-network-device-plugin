@@ -7,16 +7,14 @@ import (
 	"path/filepath"
 	"time"
 
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 
 	CDImocks "github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/cdi/mocks"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/types"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/types/mocks"
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/utils"
-
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/ginkgo/extensions/table"
-	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("Server", func() {
@@ -36,7 +34,7 @@ var _ = Describe("Server", func() {
 				Expect(rs.resourcePool.GetResourceName()).To(Equal("fakename"))
 				Expect(rs.resourceNamePrefix).To(Equal("fakeprefix"))
 				Expect(rs.endPoint).To(Equal("fakeprefix_fakename.fakesuffix"))
-				Expect(rs.pluginWatch).To(Equal(true))
+				Expect(rs.pluginWatch).To(BeTrue())
 				Expect(rs.sockPath).To(Equal(filepath.Join(types.SockDir, "fakeprefix_fakename.fakesuffix")))
 			})
 			It("should have the properties correctly assigned when plugin watcher disabled", func() {
@@ -46,7 +44,7 @@ var _ = Describe("Server", func() {
 				Expect(rs.resourcePool.GetResourceName()).To(Equal("fakename"))
 				Expect(rs.resourceNamePrefix).To(Equal("fakeprefix"))
 				Expect(rs.endPoint).To(Equal("fakeprefix_fakename.fakesuffix"))
-				Expect(rs.pluginWatch).To(Equal(false))
+				Expect(rs.pluginWatch).To(BeFalse())
 				Expect(rs.sockPath).To(Equal(filepath.Join(types.DeprecatedSockDir,
 					"fakeprefix_fakename.fakesuffix")))
 			})
@@ -61,7 +59,6 @@ var _ = Describe("Server", func() {
 			rp := mocks.ResourcePool{}
 			rp.On("Probe").Return(false)
 			rp.On("GetResourceName").Return("fakename")
-			rp.On("StoreDeviceInfoFile", "fakeprefix").Return(nil)
 			rp.On("CleanDeviceInfoFile", "fakeprefix").Return(nil)
 
 			// Use faked dir as socket dir
@@ -78,7 +75,6 @@ var _ = Describe("Server", func() {
 				if shouldEnablePluginWatch {
 					_ = rs.Start()
 					rp.AssertCalled(t, "CleanDeviceInfoFile", "fakeprefix")
-					rp.AssertCalled(t, "StoreDeviceInfoFile", "fakeprefix")
 				} else {
 					_ = os.MkdirAll(pluginapi.DevicePluginPath, 0755)
 					registrationServer.start()
@@ -143,7 +139,7 @@ var _ = Describe("Server", func() {
 			fs = &utils.FakeFilesystem{}
 		})
 		Context("starting, restarting and stopping the resource server", func() {
-			It("should not fail and messages should be received on the channels", func(done Done) {
+			It("should not fail and messages should be received on the channels", func() {
 				defer fs.Use()()
 				// Use faked dir as socket dir
 				types.DeprecatedSockDir = fs.RootDir
@@ -153,7 +149,6 @@ var _ = Describe("Server", func() {
 					On("DiscoverDevices").Return(nil).
 					On("GetDevices").Return(map[string]*pluginapi.Device{}).
 					On("Probe").Return(true).
-					On("StoreDeviceInfoFile", "fake").Return(nil).
 					On("CleanDeviceInfoFile", "fake").Return(nil)
 
 				// Create ResourceServer with plugin watch mode disabled
@@ -171,7 +166,7 @@ var _ = Describe("Server", func() {
 
 				err = rs.restart()
 				Expect(err).NotTo(HaveOccurred())
-				Eventually(rs.termSignal, time.Second*10).Should(Receive())
+				Eventually(rs.termSignal).WithTimeout(time.Second * 10).Should(Receive())
 
 				go func() {
 					rp.On("CleanDeviceInfoFile", "fake").Return(nil)
@@ -179,12 +174,11 @@ var _ = Describe("Server", func() {
 					Expect(err).NotTo(HaveOccurred())
 					rp.AssertCalled(t, "CleanDeviceInfoFile", "fake")
 				}()
-				Eventually(rs.termSignal, time.Second*10).Should(Receive())
-				Eventually(rs.stopWatcher, time.Second*10).Should(Receive())
+				Eventually(rs.termSignal).WithTimeout(time.Second * 10).Should(Receive())
+				Eventually(rs.stopWatcher).WithTimeout(time.Second * 10).Should(Receive())
+			})
 
-				close(done)
-			}, 12.0)
-			It("should not fail and messages should be received on the channels", func(done Done) {
+			It("should not fail and messages should be received on the channels", func() {
 				defer fs.Use()()
 				// Use faked dir as socket dir
 				types.SockDir = fs.RootDir
@@ -195,7 +189,6 @@ var _ = Describe("Server", func() {
 					On("DiscoverDevices").Return(nil).
 					On("GetDevices").Return(map[string]*pluginapi.Device{}).
 					On("Probe").Return(true).
-					On("StoreDeviceInfoFile", "fake").Return(nil).
 					On("CleanDeviceInfoFile", "fake").Return(nil)
 				// Create ResourceServer with plugin watch mode enabled
 				rs := NewResourceServer("fake", "fake", true, false, &rp).(*resourceServer)
@@ -214,13 +207,11 @@ var _ = Describe("Server", func() {
 					Expect(err).NotTo(HaveOccurred())
 					rp.AssertCalled(t, "CleanDeviceInfoFile", "fake")
 				}()
-				Eventually(rs.termSignal, time.Second*10).Should(Receive())
-
-				close(done)
-			}, 12.0)
+				Eventually(rs.termSignal).WithTimeout(time.Second * 10).Should(Receive())
+			})
 		})
 		Context("starting, watching and stopping the resource server", func() {
-			It("should not fail and messages should be received on the channels", func(done Done) {
+			It("should not fail and messages should be received on the channels", func() {
 				defer fs.Use()()
 				// Use faked dir as socket dir
 				types.DeprecatedSockDir = fs.RootDir
@@ -230,7 +221,6 @@ var _ = Describe("Server", func() {
 					On("DiscoverDevices").Return(nil).
 					On("GetDevices").Return(map[string]*pluginapi.Device{}).
 					On("Probe").Return(true).
-					On("StoreDeviceInfoFile", "fake").Return(nil).
 					On("CleanDeviceInfoFile", "fake").Return(nil)
 
 				// Create ResourceServer with plugin watch mode disabled
@@ -254,11 +244,8 @@ var _ = Describe("Server", func() {
 				time.Sleep(time.Second)
 				err = rs.Stop()
 				Expect(err).NotTo(HaveOccurred())
-
-				Eventually(rs.termSignal, time.Second*10).Should(Receive())
-
-				close(done)
-			}, 12.0)
+				Eventually(rs.termSignal).WithTimeout(time.Second * 10).Should(Receive())
+			})
 		})
 	})
 
@@ -274,13 +261,15 @@ var _ = Describe("Server", func() {
 				On("GetEnvs", "fake.com", []string{"00:00.01"}).
 				Return(map[string]string{"PCIDEVICE_FAKE_COM_FAKE_INFO": "{\"00:00.01\":{\"netdevice\":{\"pci\":\"00:00.01\"}}}"}, nil).
 				On("GetMounts", []string{"00:00.01"}).
-				Return([]*pluginapi.Mount{{ContainerPath: "/dev/fake", HostPath: "/dev/fake", ReadOnly: false}})
+				Return([]*pluginapi.Mount{{ContainerPath: "/dev/fake", HostPath: "/dev/fake", ReadOnly: false}}).
+				On("StoreDeviceInfoFile", "fake.com", []string{"00:00.01"}).
+				Return(nil)
 
 			rs := NewResourceServer("fake.com", "fake", true, false, &rp).(*resourceServer)
 
 			resp, err := rs.Allocate(context.TODO(), req)
 
-			Expect(len(resp.GetContainerResponses())).To(Equal(expectedRespLength))
+			Expect(resp.GetContainerResponses()).To(HaveLen(expectedRespLength))
 
 			if shouldFail {
 				Expect(err).To(HaveOccurred())
@@ -318,7 +307,9 @@ var _ = Describe("Server", func() {
 				On("GetMounts", []string{"00:00.01"}).
 				Return([]*pluginapi.Mount{{ContainerPath: "/dev/fake", HostPath: "/dev/fake", ReadOnly: false}}).
 				On("GetCDIName").
-				Return("fake.com")
+				Return("fake.com").
+				On("StoreDeviceInfoFile", "fake.com", []string{"00:00.01"}).
+				Return(nil)
 
 			rs := NewResourceServer("fake.com", "fake", true, true, &rp).(*resourceServer)
 
@@ -330,7 +321,7 @@ var _ = Describe("Server", func() {
 
 			resp, err := rs.Allocate(context.TODO(), req)
 
-			Expect(len(resp.GetContainerResponses())).To(Equal(expectedRespLength))
+			Expect(resp.GetContainerResponses()).To(HaveLen(expectedRespLength))
 
 			if shouldFail {
 				Expect(err).To(HaveOccurred())
@@ -358,7 +349,7 @@ var _ = Describe("Server", func() {
 		It("should not fail", func() {
 			rs := &resourceServer{}
 			resp, err := rs.PreStartContainer(context.TODO(), nil)
-			Expect(resp).NotTo(Equal(nil))
+			Expect(resp).NotTo(BeNil())
 			Expect(err).NotTo(HaveOccurred())
 		})
 	})
@@ -366,7 +357,7 @@ var _ = Describe("Server", func() {
 		It("should not fail", func() {
 			rs := &resourceServer{}
 			resp, err := rs.GetDevicePluginOptions(context.TODO(), nil)
-			Expect(resp).NotTo(Equal(nil))
+			Expect(resp).NotTo(BeNil())
 			Expect(err).NotTo(HaveOccurred())
 		})
 	})
@@ -392,7 +383,7 @@ var _ = Describe("Server", func() {
 			})
 		})
 		Context("when Send call in DevicePlugin_ListAndWatch breaks", func() {
-			It("should receive not fail", func(done Done) {
+			It("should receive not fail", func() {
 				fs := &utils.FakeFilesystem{}
 				defer fs.Use()()
 				rp := mocks.ResourcePool{}
@@ -418,16 +409,15 @@ var _ = Describe("Server", func() {
 				}()
 
 				// wait for the initial update to reach ListAndWatchServer
-				Eventually(lwSrv.updates, time.Second*30).Should(Receive())
+				Eventually(lwSrv.updates).WithTimeout(time.Second * 30).Should(Receive())
 				// this time it should break
 				rs.updateSignal <- true
-				Eventually(lwSrv.updates, time.Second*30).ShouldNot(Receive())
-
-				close(done)
-			}, 60.0)
+				Eventually(lwSrv.updates).WithTimeout(time.Second * 30).ShouldNot(Receive())
+			})
 		})
+
 		Context("when received multiple update requests and then the term signal", func() {
-			It("should receive not fail", func(done Done) {
+			It("should receive not fail", func() {
 				fs := &utils.FakeFilesystem{}
 				defer fs.Use()()
 				rp := mocks.ResourcePool{}
@@ -452,20 +442,18 @@ var _ = Describe("Server", func() {
 				}()
 
 				// wait for the initial update to reach ListAndWatchServer
-				Eventually(lwSrv.updates, time.Second*10).Should(Receive())
+				Eventually(lwSrv.updates).WithTimeout(time.Second * 10).Should(Receive())
 
 				// send another set of updates and wait for the ListAndWatchServer
 				rs.updateSignal <- true
-				Eventually(lwSrv.updates, time.Second*10).Should(Receive())
+				Eventually(lwSrv.updates).WithTimeout(time.Second * 10).Should(Receive())
 
 				// finally send term signal
 				rs.termSignal <- true
-
-				close(done)
-			}, 30.0)
+			})
 		})
 		Context("when CDI is enabled", func() {
-			It("should not fail", func(done Done) {
+			It("should not fail", func() {
 				fs := &utils.FakeFilesystem{}
 				defer fs.Use()()
 				rp := mocks.ResourcePool{}
@@ -494,17 +482,15 @@ var _ = Describe("Server", func() {
 				}()
 
 				// wait for the initial update to reach ListAndWatchServer
-				Eventually(lwSrv.updates, time.Second*10).Should(Receive())
+				Eventually(lwSrv.updates).WithTimeout(time.Second * 10).Should(Receive())
 
 				// send another set of updates and wait for the ListAndWatchServer
 				rs.updateSignal <- true
-				Eventually(lwSrv.updates, time.Second*10).Should(Receive())
+				Eventually(lwSrv.updates).WithTimeout(time.Second * 10).Should(Receive())
 
 				// finally send term signal
 				rs.termSignal <- true
-
-				close(done)
-			}, 30)
+			})
 		})
 	})
 })

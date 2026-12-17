@@ -18,23 +18,38 @@
 package infoprovider_test
 
 import (
-	. "github.com/onsi/ginkgo"
+	"path/filepath"
+
+	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 
 	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/infoprovider"
+	"github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/utils"
 )
 
 var _ = Describe("vdpaInfoProvider", func() {
 	Describe("creating new vdpaInfoProvider", func() {
 		It("should return valid vdpaInfoProvider object", func() {
 			dip := infoprovider.NewVhostNetInfoProvider()
-			Expect(dip).NotTo(Equal(nil))
+			Expect(dip).NotTo(BeNil())
 			// FIXME: Expect(reflect.TypeOf(dip)).To(Equal(reflect.TypeOf(&vdpaInfoProvider{})))
 		})
 	})
 	Describe("GetDeviceSpecs", func() {
 		It("should return correct specs for vhost net device", func() {
+			fakeFs := &utils.FakeFilesystem{
+				Dirs: []string{"/dev/net/"},
+				Files: map[string][]byte{
+					"/dev/vhost-net": nil,
+					"/dev/net/tun":   nil},
+			}
+			defer fakeFs.Use()()
+			//nolint: gocritic
+			infoprovider.HostNet = filepath.Join(fakeFs.RootDir, "/dev/vhost-net")
+			//nolint: gocritic
+			infoprovider.HostTun = filepath.Join(fakeFs.RootDir, "/dev/net/tun")
+
 			dip := infoprovider.NewVhostNetInfoProvider()
 			Expect(dip.GetDeviceSpecs()).To(Equal([]*pluginapi.DeviceSpec{
 				{
@@ -54,7 +69,7 @@ var _ = Describe("vdpaInfoProvider", func() {
 		It("should always return the device mounts info", func() {
 			dip := infoprovider.NewVhostNetInfoProvider()
 			envs := dip.GetEnvVal()
-			Expect(len(envs)).To(Equal(2))
+			Expect(envs).To(HaveLen(2))
 			mount, exist := envs["net-mount"]
 			Expect(exist).To(BeTrue())
 			Expect(mount).To(Equal("/dev/vhost-net"))

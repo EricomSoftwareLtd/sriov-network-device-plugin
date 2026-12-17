@@ -30,9 +30,12 @@ type pciNetDevice struct {
 	devices.GenPciDevice
 	devices.GenNetDevice
 	vdpaDev types.VdpaDevice
+	pKey    string
 }
 
 // NewPciNetDevice returns an instance of PciNetDevice interface
+//
+//nolint:gocyclo
 func NewPciNetDevice(dev *ghw.PCIDevice,
 	rFactory types.ResourceFactory, rc *types.ResourceConfig, selectorIndex int) (types.PciNetDevice, error) {
 	var vdpaDev types.VdpaDevice
@@ -75,7 +78,7 @@ func NewPciNetDevice(dev *ghw.PCIDevice,
 			if infoprovider.VhostNetDeviceExist() {
 				infoProviders = append(infoProviders, infoprovider.NewVhostNetInfoProvider())
 			} else {
-				glog.Errorf("GetDeviceSpecs(): vhost-net is required in the configuration but /dev/vhost-net doesn't exist")
+				glog.Warningf("vhost-net is required in the configuration for %s but /dev/vhost-net doesn't exist", dev.Address)
 			}
 		}
 	}
@@ -95,24 +98,57 @@ func NewPciNetDevice(dev *ghw.PCIDevice,
 		return nil, err
 	}
 
+	pKey := ""
+	if netDev.GetLinkType() == "infiniband" {
+		pciAddr := pciDev.GetPciAddr()
+		pKey, err = utils.GetPKey(pciAddr)
+		if err != nil {
+			glog.Infof("getPKey(): unable to get PKey for device %s : %q", pciAddr, err)
+		}
+	}
+
 	return &pciNetDevice{
 		HostDevice:   hostDev,
 		GenPciDevice: *pciDev,
 		GenNetDevice: *netDev,
 		vdpaDev:      vdpaDev,
+		pKey:         pKey,
 	}, nil
 }
 
 func (nd *pciNetDevice) GetDDPProfiles() string {
+	ddpProfile := ""
 	pciAddr := nd.GetPciAddr()
-	ddpProfile, err := utils.GetDDPProfiles(pciAddr)
-	if err != nil {
-		glog.Infof("GetDDPProfiles(): unable to get ddp profiles for device %s : %q", pciAddr, err)
-		return ""
+	if utils.IsDevlinkDDPSupportedByDevice(nd.GetPfPciAddr()) {
+		var err error
+		ddpProfile, err = utils.DevlinkGetDDPProfiles(pciAddr)
+		if err != nil {
+			pfPCI := nd.GetPfPciAddr()
+			ddpProfile, err = utils.DevlinkGetDDPProfiles(pfPCI)
+			if err != nil {
+				// default to ddptool if devlink failed
+				ddpProfile, err = utils.GetDDPProfiles(pciAddr)
+				if err != nil {
+					glog.Infof("GetDDPProfiles(): unable to get ddp profiles for PCI %s and PF PCI device %s : %q", pciAddr, pfPCI, err)
+					return ""
+				}
+			}
+		}
+	} else if utils.IsDDPToolSupportedByDevice(pciAddr) {
+		var err error
+		ddpProfile, err = utils.GetDDPProfiles(pciAddr)
+		if err != nil {
+			glog.Infof("GetDDPProfiles(): unable to get ddp profiles for PCI %s and PF PCI device %s : %q", pciAddr, nd.GetPfPciAddr(), err)
+			return ""
+		}
 	}
 	return ddpProfile
 }
 
 func (nd *pciNetDevice) GetVdpaDevice() types.VdpaDevice {
 	return nd.vdpaDev
+}
+
+func (nd *pciNetDevice) GetPKey() string {
+	return nd.pKey
 }

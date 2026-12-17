@@ -20,7 +20,7 @@ package cdi_test
 import (
 	"testing"
 
-	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	cdiPkg "github.com/k8snetworkplumbingwg/sriov-network-device-plugin/pkg/cdi"
@@ -38,7 +38,7 @@ var _ = Describe("Cdi", func() {
 			cdi := cdiPkg.New()
 			annotations, err := cdi.CreateContainerAnnotations([]string{deviceId}, "example.com", "net")
 			Expect(err).NotTo(HaveOccurred())
-			Expect(len(annotations)).To(Equal(1))
+			Expect(annotations).To(HaveLen(1))
 			annoKey := "cdi.k8s.io/example.com_net"
 			annoVal := "example.com/net=0000:00:00.1"
 			Expect(annotations[annoKey]).To(Equal(annoVal))

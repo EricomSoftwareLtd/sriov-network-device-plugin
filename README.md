@@ -87,6 +87,7 @@ The following  NICs were tested with this implementation. However, other SR-IOV 
 - Mellanox ConnectX-6®
 - Mellanox ConnectX-6® Dx
 - Mellanox BlueField-2®
+- Broadcom NetXtreme-E Series Adapters
 
 ## Quick Start
 
@@ -257,6 +258,15 @@ This plugin creates device plugin endpoints based on the configurations given in
           }
         },
         {
+            "resourceName": "brcm_sriov_bnxt",
+            "resourcePrefix": "broadcom.com",
+            "selectors": [{
+                "vendors": ["14e4"],
+                "devices": ["1750"],
+                "drivers": ["bnxt_en"]
+            }],
+        },
+        {
           "resourceName": "old_selectors_syntax_example",
           "selectors": {
             "vendors": ["8086"],
@@ -316,7 +326,7 @@ These selectors are applicable when "deviceType" is "accelerator".
 These selectors are applicable when "deviceType" is "netDevice" (note: this is default)
 
 
-|     Field      | Required |                               Description                                |                    Type/Defaults                    |                                     Example/Accepted values                                      |
+| Field          | Required | Description                                                              | Type/Defaults                                       | Example/Accepted values                                                                          |
 |----------------|----------|--------------------------------------------------------------------------|-----------------------------------------------------|--------------------------------------------------------------------------------------------------|
 | "vendors"      | N        | Target device's vendor Hex code as string                                | `string` list Default: `null`                       | "vendors": ["8086", "15b3"]                                                                      |
 | "devices"      | N        | Target Devices' device Hex code as string                                | `string` list Default: `null`                       | "devices": ["154c", "1889", "1018"]                                                              |
@@ -327,6 +337,7 @@ These selectors are applicable when "deviceType" is "netDevice" (note: this is d
 | "rootDevices"  | N        | functions from PF matches list of PF PCI addresses                       | `string` list Default: `null`                       | "rootDevices": ["0000:86:00.0"] (See follow-up sections for some advance usage of "rootDevices") |
 | "linkTypes"    | N        | The link type of the net device associated with the PCI device           | `string` list Default: `null`                       | "linkTypes": ["ether"]                                                                           |
 | "ddpProfiles"  | N        | A map of device selectors                                                | `string` list Default: `null`                       | "ddpProfiles": ["GTPv1-C/U IPv4/IPv6 payload"]                                                   |
+| "pKeys"        | N        | Infiniband Partition Keys. Will match only to the devices' default (index0) PKeys. Compatible only with linkTypes = infiniband | `string` list Default: `null`                       | "pKeys": ["0x1", "0xABCD", "0x50"]         |
 | "isRdma"       | N        | Mount RDMA resources. Incompatible with vdpaType                         | `bool` values `true` or `false` Default: `false`    | "isRdma": `true`                                                                                 |
 | "needVhostNet" | N        | Share /dev/vhost-net and /dev/net/tun                                    | `bool` values `true` or `false` Default: `false`    | "needVhostNet": `true`                                                                           |
 | "vdpaType"     | N        | The type of vDPA device (virtio, vhost). Incompatible with isRdma = true | `string` values `vhost` or `virtio` Default: `null` | "vdpaType": "vhost"                                                                              |
@@ -337,14 +348,15 @@ These selectors are applicable when "deviceType" is "auxNetDevice".
 
 |     Field     | Required |                                                              Description                                                               |                  Type/Defaults                   |                                     Example/Accepted values                                      |
 |---------------|----------|----------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| "vendors"     | N        | Target device's vendor Hex code as string                                                                                              | `string` list Default: `null`                    | "vendors": ["8086", "15b3"]                                                                      |
-| "devices"     | N        | Parent PCI device Hex code as string                                                                                                   | `string` list Default: `null`                    | "devices": ["154c", "1889", "1018"]                                                              |
-| "drivers"     | N        | Target device driver names as string                                                                                                   | `string` list Default: `null`                    | "drivers": ["vfio-pci"]                                                                          |
-| "pfNames"     | N        | functions from PF matches list of PF names                                                                                             | `string` list Default: `null`                    | "pfNames": ["enp2s2f0"] (See follow-up sections for some advance usage of "pfNames")             |
-| "rootDevices" | N        | functions from PF matches list of PF PCI addresses                                                                                     | `string` list Default: `null`                    | "rootDevices": ["0000:86:00.0"] (See follow-up sections for some advance usage of "rootDevices") |
-| "linkTypes"   | N        | The link type of the net device associated with the PCI device                                                                         | `string` list Default: `null`                    | "linkTypes": ["ether"]                                                                           |
-| "isRdma"      | N        | Mount RDMA resources. Incompatible with vdpaType                                                                                       | `bool` values `true` or `false` Default: `false` | "isRdma": `true`                                                                                 |
-| "auxTypes"    | N        | List of vendor specific auxiliary network device types. Device type can be determined by its name: <driver_name>.<kind_of_a_type>.<id> | `string` list Default: `null`                    | "auxTypes": ["sf", "eth"]                                                                        |
+| "vendors"      | N        | Target device's vendor Hex code as string                                                                                              | `string` list Default: `null`                    | "vendors": ["8086", "15b3"]                                                                      |
+| "devices"      | N        | Parent PCI device Hex code as string                                                                                                   | `string` list Default: `null`                    | "devices": ["154c", "1889", "1018"]                                                              |
+| "drivers"      | N        | Target device driver names as string                                                                                                   | `string` list Default: `null`                    | "drivers": ["vfio-pci"]                                                                          |
+| "pfNames"      | N        | functions from PF matches list of PF names                                                                                             | `string` list Default: `null`                    | "pfNames": ["enp2s2f0"] (See follow-up sections for some advance usage of "pfNames")             |
+| "rootDevices"  | N        | functions from PF matches list of PF PCI addresses                                                                                     | `string` list Default: `null`                    | "rootDevices": ["0000:86:00.0"] (See follow-up sections for some advance usage of "rootDevices") |
+| "linkTypes"    | N        | The link type of the net device associated with the PCI device                                                                         | `string` list Default: `null`                    | "linkTypes": ["ether"]                                                                           |
+| "isRdma"       | N        | Mount RDMA resources. Incompatible with vdpaType                                                                                       | `bool` values `true` or `false` Default: `false` | "isRdma": `true`                                                                                 |
+| "needVhostNet" | N        | Share /dev/vhost-net and /dev/net/tun                                                                                                  | `bool` values `true` or `false` Default: `false` | "needVhostNet": `true`                                                                           |
+| "auxTypes"     | N        | List of vendor-specific auxiliary network device types. Device type can be determined by its name: <driver_name>.<kind_of_a_type>.<id> | `string` list Default: `null`                    | "auxTypes": ["sf", "eth"]                                                                        |
 
 [//]: # (The tables above generated using: https://ozh.github.io/ascii-tables/)
 
@@ -709,17 +721,12 @@ The supported architectures:
 - AMD64
 - ARM64
 - PPC64LE
+- S390X
 
-Buiding image for AMD64:
+Building image:
 
 ```sh
 $ DOCKERFILE=Dockerfile make image
-```
-
-Building image for PPC64LE:
-
-```sh
-$ DOCKERFILE=images/Dockerfile.ppc64le TAG=ghcr.io/k8snetworkplumbingwg/sriov-device-plugin:latest-ppc64le make image
 ```
 
 ## Container Device Interface
